@@ -1,0 +1,154 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spieleportal</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+}
+
+header {
+    text-align: center;
+    padding: 60px 20px 40px;
+}
+
+h1 {
+    font-size: 48px;
+    margin: 0;
+}
+
+header p {
+    color: #94a3b8;
+    font-size: 20px;
+}
+
+.games {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 25px;
+    max-width: 1400px;
+    margin: auto;
+    padding: 30px;
+}
+
+.game {
+    padding: 35px 20px;
+    border-radius: 20px;
+    text-align: center;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.game:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 15px 30px #0005;
+}
+
+.symbol {
+    font-size: 80px;
+    margin: 15px;
+}
+
+.game h2 {
+    font-size: 28px;
+}
+
+.game p {
+    min-height: 45px;
+    line-height: 1.5;
+}
+
+.tetris {
+    background: linear-gradient(135deg, #4338ca, #2563eb);
+}
+
+.bubble {
+    background: linear-gradient(135deg, #db2777, #9333ea);
+}
+
+.runner {
+    background: linear-gradient(135deg, #ea580c, #ca8a04);
+}
+
+.mahjong {
+    background: linear-gradient(135deg, #047857, #0d9488);
+}
+
+.play {
+    display: block;
+    padding: 15px;
+    margin-top: 25px;
+    background: white;
+    color: #111827;
+    text-decoration: none;
+    font-weight: bold;
+    border-radius: 12px;
+}
+
+.play:hover {
+    background: #e2e8f0;
+}
+
+footer {
+    text-align: center;
+    color: #94a3b8;
+    padding: 40px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>GAME ZONE</h1>
+    <p>Dein Spieleportal</p>
+</header>
+
+<main class="games">
+
+    <article class="game tetris">
+        <div class="symbol">🧩</div>
+        <h2>Tetris</h2>
+        <p>Ordne die Blöcke und vervollständige die Reihen.</p>
+        <a class="play" href="Tetris.html">Spielen</a>
+    </article>
+
+    <article class="game bubble">
+        <div class="symbol">🫧</div>
+        <h2>Bubble Pop</h2>
+        <p>Bringe gleichfarbige Blasen zum Platzen.</p>
+        <a class="play" href="Bubble-Pop.html">Spielen</a>
+    </article>
+
+    <article class="game runner">
+        <div class="symbol">🏎️</div>
+        <h2>Lane Runner</h2>
+        <p>Weiche Hindernissen aus und knacke den Highscore.</p>
+        <a class="play" href="Lane-Runner.html">Spielen</a>
+    </article>
+
+    <article class="game mahjong">
+        <div class="symbol">🀄</div>
+        <h2>Mahjong</h2>
+        <p>Finde passende Steinpaare und räume das Spielfeld ab.</p>
+        <a class="play" href="Mahjong.html">Spielen</a>
+    </article>
+
+</main>
+
+<footer>
+    Werbefrei · Ohne Anmeldung · Keine externen Spielelinks
+</footer>
+
+</body>
+</html>
