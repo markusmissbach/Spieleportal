@@ -1,17 +1,1012 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TETRIS – Arcade Edition</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#101522;color:#edf4ff;font:16px system-ui}body{display:grid;grid-template-rows:minmax(0,1fr);padding:8px}main{display:flex;justify-content:center;align-items:center;gap:clamp(12px,3vw,48px);min-height:0;height:100%}#board{display:block;height:min(calc(100dvh - 16px),calc((100vw - 280px)*2));width:auto;aspect-ratio:1/2;background:#080c16;border:2px solid #354760;border-radius:6px;object-fit:contain}aside{width:clamp(230px,24vw,340px);max-height:100%;overflow:auto;background:#1c2639;padding:clamp(10px,2vh,22px);border-radius:14px}h1{margin:0;color:#67e8f9;letter-spacing:5px;font-size:clamp(24px,4vh,42px)}small{color:#aab8cf}b{color:#67e8f9}#status{color:#facc15;min-height:1.3em;margin:4px 0}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.stats div{background:#101522;padding:8px;border-radius:8px}.stats b{display:block;font-size:clamp(18px,3vh,30px)}#next{display:block;background:#080c16;border-radius:6px;width:clamp(64px,12vh,112px);height:auto;margin:5px 0 10px}button{background:#293c59;color:white;border:1px solid #536a89;border-radius:8px;padding:8px;font-size:14px;cursor:pointer}button:hover{background:#405777}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.buttons #fullscreen{grid-column:span 2;background:#087f99}label{display:block;margin:8px 0}input{width:100%}dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px;margin:8px 0}dt{font-weight:bold;color:#67e8f9}dd{margin:0}h2{font-size:15px;margin:12px 0 4px} @media(max-height:650px){aside{padding:10px}.stats{margin:5px 0}.stats div{padding:4px}dl{gap:2px 8px}h2{margin:5px 0}}
-</style><main><canvas id="board" width="300" height="600"></canvas><aside><h1>TETRIS</h1><small>ARCADE MUSIC EDITION</small><p id="status" aria-live="polite"></p><div class="stats"><div>Punkte<b id="score">0</b></div><div>Highscore<b id="high">0</b></div><div>Level<b id="level">1</b></div><div>Reihen<b id="lines">0</b></div></div><small>Nächster Stein</small><canvas id="next" width="96" height="96"></canvas><div class="buttons"><button id="pause">Pause</button><button id="restart">Neustart</button><button id="music">Musik an</button><button id="fullscreen">⛶ Vollbild</button></div><label><small>Lautstärke</small><input id="volume" type="range" min="0" max="100" value="35"></label><h2>Tastatursteuerung</h2><dl><dt>← / →</dt><dd>Verschieben</dd><dt>↑</dt><dd>Drehen</dd><dt>↓</dt><dd>Schneller fallen</dd><dt>Leertaste</dt><dd>Sofort ablegen</dd><dt>P</dt><dd>Pause / Weiter</dd><dt>F</dt><dd>Vollbild</dd><dt>Esc</dt><dd>Vollbild verlassen</dd></dl></aside></main><script>
-const $=id=>document.getElementById(id), ctx=$('board').getContext('2d'), nc=$('next').getContext('2d');const shapes=[[[1,1,1,1]],[[2,2],[2,2]],[[0,3,0],[3,3,3]],[[0,4,4],[4,4,0]],[[5,5,0],[0,5,5]],[[6,0,0],[6,6,6]],[[0,0,7],[7,7,7]]],colors=['','#22d3ee','#facc15','#a855f7','#22c55e','#ef4444','#3b82f6','#fb923c'];let board,p,next,bag,score,lines,level,paused,over,last=0,acc=0,high=0;try{high=Number(localStorage.getItem('tetrisHigh'))||0}catch(e){}function piece(){if(!bag.length){bag=[0,1,2,3,4,5,6];for(let i=6;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}return shapes[bag.pop()].map(r=>r.slice())}function spawn(){p={m:next,x:Math.floor((10-next[0].length)/2),y:0};next=piece();if(hit(p.x,p.y,p.m)){over=true;fx('over');$('status').textContent='GAME OVER – Neustart'}}function hit(x,y,m){return m.some((r,j)=>r.some((v,i)=>v&&(x+i<0||x+i>=10||y+j>=20||(y+j>=0&&board[y+j][x+i]))))}function update(){level=1+Math.floor(lines/10);if(score>high){high=score;try{localStorage.setItem('tetrisHigh',high)}catch(e){}}for(const [k,v] of Object.entries({score,high,level,lines}))$(k).textContent=v}function lock(){fx('lock');p.m.forEach((r,j)=>r.forEach((v,i)=>{if(v)board[p.y+j][p.x+i]=v}));let n=0;for(let y=19;y>=0;y--){if(board[y].every(Boolean)){board.splice(y,1);board.unshift(Array(10).fill(0));n++;y++}}if(n)fx('line');score+=[0,100,300,500,800][n]*level;lines+=n;update();spawn()}function down(manual=false){if(!hit(p.x,p.y+1,p.m)){p.y++;if(manual){score++;update()}}else lock();acc=0}function act(a){if(paused||over)return;if(a==='left'||a==='right'){let x=p.x+(a==='left'?-1:1);if(!hit(x,p.y,p.m))p.x=x}if(a==='down')down(true);if(a==='drop'){while(!hit(p.x,p.y+1,p.m)){p.y++;score+=2}lock();acc=0}if(a==='rotate'){let m=p.m[0].map((_,i)=>p.m.map(r=>r[i]).reverse());for(let dx of [0,-1,1,-2,2]){if(!hit(p.x+dx,p.y,m)){p.x+=dx;p.m=m;fx('rotate');break}}}draw()}function cell(c,x,y,v,s,ghost=false){c.globalAlpha=ghost?.22:1;c.fillStyle=colors[v];c.fillRect(x*s+1,y*s+1,s-2,s-2);c.fillStyle='#ffffff33';c.fillRect(x*s+3,y*s+3,s-6,4);c.globalAlpha=1}function draw(){ctx.clearRect(0,0,300,600);ctx.strokeStyle='#ffffff0b';for(let x=0;x<10;x++)for(let y=0;y<20;y++)ctx.strokeRect(x*30,y*30,30,30);board.forEach((r,y)=>r.forEach((v,x)=>{if(v)cell(ctx,x,y,v,30)}));if(!over){let gy=p.y;while(!hit(p.x,gy+1,p.m))gy++;p.m.forEach((r,y)=>r.forEach((v,x)=>{if(v){cell(ctx,p.x+x,gy+y,v,30,true);cell(ctx,p.x+x,p.y+y,v,30)}}))}nc.clearRect(0,0,96,96);next.forEach((r,y)=>r.forEach((v,x)=>{if(v)cell(nc,x+(4-next[0].length)/2,y+(4-next.length)/2,v,24)}))}function reset(){board=Array.from({length:20},()=>Array(10).fill(0));bag=[];score=lines=0;level=1;paused=over=false;acc=0;next=piece();spawn();update();$('status').textContent='';$('pause').textContent='Pause';draw()}function pause(){if(over)return;paused=!paused;$('status').textContent=paused?'PAUSE':'';$('pause').textContent=paused?'Weiter':'Pause'}$('pause').onclick=pause;$('restart').onclick=reset;async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){$('status').textContent='Vollbild nicht verfügbar – F11 verwenden.'}}$('fullscreen').onclick=fullscreen;document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Vollbild verlassen':'⛶ Vollbild'});document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key.toLowerCase()==='f'&&!e.repeat){e.preventDefault();fullscreen();return}let a={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'rotate',ArrowDown:'down',' ':'drop'}[e.key];if(a){e.preventDefault();if(a!=='drop'||!e.repeat)act(a)}else if(e.key.toLowerCase()==='p'&&!e.repeat)pause()});function loop(t){let dt=Math.min(t-last,100);last=t;if(!paused&&!over){acc+=dt;if(acc>=Math.max(90,800*Math.pow(.82,level-1)))down();draw()}requestAnimationFrame(loop)}
-let audio,master,musicOn=false,beat=0,nextBeat=0;
-function initAudio(){if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();master=audio.createGain();master.gain.value=0.35;master.connect(audio.destination)}audio.resume()}
-function tone(m,t,d,v,type='square'){if(!audio||!musicOn)return;let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(0.001,t);g.gain.linearRampToValueAtTime(v,t+0.008);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+0.01)}
-// Korobeiniki, traditional public-domain folk melody, retro arrangement.
-const melody=[76,71,72,74,72,71,69,69,72,76,74,72,71,71,72,74,76,72,69,69,0,74,77,81,79,77,76,72,76,74,72,71,71,72,74,76,72,69,69,0];
-const bass=[57,57,52,52,57,57,52,52,53,53,48,48,52,52,52,52];
-$('music').onclick=()=>{musicOn=!musicOn;if(musicOn){initAudio();master.gain.value=Number($('volume').value)/100;nextBeat=audio.currentTime;beat=0}else if(master){master.gain.value=0}$('music').textContent=musicOn?'Musik aus':'Musik an'};
-$('volume').oninput=()=>{if(master&&musicOn)master.gain.value=Number($('volume').value)/100};
-setInterval(()=>{if(!musicOn||!audio||paused||over)return;let now=audio.currentTime;if(nextBeat<now)nextBeat=now;while(nextBeat<now+0.12){let m=melody[beat%melody.length];if(m)tone(m,nextBeat,.16,.12);if(beat%2===0)tone(bass[Math.floor(beat/2)%bass.length],nextBeat,.25,.16,'triangle');tone(36,nextBeat,.045,.045,'sine');beat++;nextBeat+=.19}},40);
-function fx(kind){if(!musicOn||!audio)return;let t=audio.currentTime;if(kind==='rotate')tone(84,t,.055,.07,'triangle');if(kind==='lock')tone(43,t,.09,.16,'triangle');if(kind==='line')[72,76,79,84].forEach((m,i)=>tone(m,t+i*.065,.12,.15));if(kind==='over')[67,64,60,48].forEach((m,i)=>tone(m,t+i*.16,.2,.13,'triangle'))}
 
-reset();requestAnimationFrame(loop);
-</script></html>
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TETRIS – Arcade Edition</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    background: #101522;
+    color: #edf4ff;
+    font: 16px system-ui;
+}
+
+body {
+    display: grid;
+    grid-template-rows: minmax(0,1fr);
+    padding: 8px;
+}
+
+main {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(12px,3vw,48px);
+    min-height: 0;
+    height: 100%;
+}
+
+#board {
+    display: block;
+    height: min(calc(100dvh - 16px),calc((100vw - 280px)*2));
+    width: auto;
+    aspect-ratio: 1/2;
+    background: #080c16;
+    border: 2px solid #354760;
+    border-radius: 6px;
+    object-fit: contain;
+}
+
+aside {
+    width: clamp(230px,24vw,340px);
+    max-height: 100%;
+    overflow: auto;
+    background: #1c2639;
+    padding: clamp(10px,2vh,22px);
+    border-radius: 14px;
+}
+
+h1 {
+    margin: 0;
+    color: #67e8f9;
+    letter-spacing: 5px;
+    font-size: clamp(24px,4vh,42px);
+}
+
+small {
+    color: #aab8cf;
+}
+
+b {
+    color: #67e8f9;
+}
+
+#status {
+    color: #facc15;
+    min-height: 1.3em;
+    margin: 4px 0;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.stats div {
+    background: #101522;
+    padding: 8px;
+    border-radius: 8px;
+}
+
+.stats b {
+    display: block;
+    font-size: clamp(18px,3vh,30px);
+}
+
+#next {
+    display: block;
+    background: #080c16;
+    border-radius: 6px;
+    width: clamp(64px,12vh,112px);
+    height: auto;
+    margin: 5px 0 10px;
+}
+
+button {
+    background: #293c59;
+    color: white;
+    border: 1px solid #536a89;
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+button:hover {
+    background: #405777;
+}
+
+.buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.buttons #fullscreen {
+    grid-column: span 2;
+    background: #087f99;
+}
+
+label {
+    display: block;
+    margin: 8px 0;
+}
+
+input {
+    width: 100%;
+}
+
+dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 5px 12px;
+    font-size: 14px;
+    margin: 8px 0;
+}
+
+dt {
+    font-weight: bold;
+    color: #67e8f9;
+}
+
+dd {
+    margin: 0;
+}
+
+h2 {
+    font-size: 15px;
+    margin: 12px 0 4px;
+}
+
+.touch-controls {
+    display: none;
+}
+
+@media(max-height:650px) {
+    aside {
+        padding: 10px;
+    }
+
+    .stats {
+        margin: 5px 0;
+    }
+
+    .stats div {
+        padding: 4px;
+    }
+
+    dl {
+        gap: 2px 8px;
+    }
+
+    h2 {
+        margin: 5px 0;
+    }
+}
+
+/* Touch-Steuerung für iPad und Tablets */
+
+@media (any-pointer: coarse) {
+
+    body {
+        overflow: hidden;
+        overscroll-behavior: none;
+        grid-template-rows: minmax(0,1fr) auto;
+        gap: 8px;
+        padding-bottom: max(8px,env(safe-area-inset-bottom));
+    }
+
+    main {
+        height: 100%;
+        gap: 12px;
+    }
+
+    #board {
+        height: auto;
+        width: min(
+            calc((100dvh - 170px)/2),
+            calc(100vw - 245px)
+        );
+        max-height: 100%;
+    }
+
+    aside {
+        width: clamp(190px,30vw,300px);
+        flex-shrink: 0;
+    }
+
+    aside dl,
+    aside h2 {
+        display: none;
+    }
+
+    .touch-controls {
+        display: grid;
+        grid-template-columns: repeat(4,1fr);
+        gap: 8px;
+        width: 100%;
+        max-width: 700px;
+        margin: auto;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .touch-controls button {
+        min-height: 55px;
+        font-size: 30px;
+        touch-action: none;
+        background: #293c59;
+        font-weight: bold;
+    }
+
+    .touch-controls button:active {
+        background: #087f99;
+        transform: scale(.96);
+    }
+
+    .touch-controls .drop {
+        grid-column: span 4;
+        font-size: 18px;
+        background: #087f99;
+        min-height: 45px;
+    }
+
+    .buttons button {
+        min-height: 36px;
+    }
+}
+
+/* Kompakte Darstellung bei kleinen Bildschirmen */
+
+@media (any-pointer: coarse) and (max-width:500px) {
+
+    main {
+        gap: 6px;
+    }
+
+    aside {
+        width: 140px;
+        padding: 8px;
+    }
+
+    #board {
+        width: min(
+            calc((100dvh - 170px)/2),
+            calc(100vw - 165px)
+        );
+    }
+
+    h1 {
+        font-size: 21px;
+        letter-spacing: 2px;
+    }
+
+    small {
+        font-size: 10px;
+    }
+
+    .stats {
+        font-size: 11px;
+        gap: 4px;
+    }
+
+    .stats b {
+        font-size: 18px;
+    }
+
+    .buttons button {
+        font-size: 11px;
+        padding: 5px;
+    }
+}
+
+@media (any-pointer: coarse) and (orientation: landscape) and (max-height:650px) {
+
+    .touch-controls {
+        max-width: 600px;
+        grid-template-columns: repeat(5,1fr);
+    }
+
+    .touch-controls .drop {
+        grid-column: span 1;
+        font-size: 13px;
+    }
+
+    #board {
+        width: min(
+            calc((100dvh - 90px)/2),
+            calc(100vw - 245px)
+        );
+    }
+}
+</style>
+</head>
+
+<body>
+
+<main>
+
+<canvas id="board" width="300" height="600"></canvas>
+
+<aside>
+
+<h1>TETRIS</h1>
+<small>ARCADE MUSIC EDITION</small>
+
+<p id="status" aria-live="polite"></p>
+
+<div class="stats">
+    <div>Punkte<b id="score">0</b></div>
+    <div>Highscore<b id="high">0</b></div>
+    <div>Level<b id="level">1</b></div>
+    <div>Reihen<b id="lines">0</b></div>
+</div>
+
+<small>Nächster Stein</small>
+<canvas id="next" width="96" height="96"></canvas>
+
+<div class="buttons">
+    <button id="pause">Pause</button>
+    <button id="restart">Neustart</button>
+    <button id="music">Musik an</button>
+    <button id="fullscreen">⛶ Vollbild</button>
+</div>
+
+<label>
+    <small>Lautstärke</small>
+    <input id="volume" type="range" min="0" max="100" value="35">
+</label>
+
+<h2>Tastatursteuerung</h2>
+
+<dl>
+    <dt>← / →</dt><dd>Verschieben</dd>
+    <dt>↑</dt><dd>Drehen</dd>
+    <dt>↓</dt><dd>Schneller fallen</dd>
+    <dt>Leertaste</dt><dd>Sofort ablegen</dd>
+    <dt>P</dt><dd>Pause / Weiter</dd>
+    <dt>F</dt><dd>Vollbild</dd>
+    <dt>Esc</dt><dd>Vollbild verlassen</dd>
+</dl>
+
+</aside>
+
+</main>
+
+<div class="touch-controls">
+    <button data-act="left" aria-label="Links">←</button>
+    <button data-act="rotate" aria-label="Drehen">↻</button>
+    <button data-act="down" aria-label="Runter">↓</button>
+    <button data-act="right" aria-label="Rechts">→</button>
+    <button class="drop" data-act="drop">Sofort ablegen</button>
+</div>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+const ctx = $('board').getContext('2d');
+const nc = $('next').getContext('2d');
+
+const shapes = [
+    [[1,1,1,1]],
+    [[2,2],[2,2]],
+    [[0,3,0],[3,3,3]],
+    [[0,4,4],[4,4,0]],
+    [[5,5,0],[0,5,5]],
+    [[6,0,0],[6,6,6]],
+    [[0,0,7],[7,7,7]]
+];
+
+const colors = [
+    '',
+    '#22d3ee',
+    '#facc15',
+    '#a855f7',
+    '#22c55e',
+    '#ef4444',
+    '#3b82f6',
+    '#fb923c'
+];
+
+let board,p,next,bag,score,lines,level,paused,over;
+let last = 0;
+let acc = 0;
+let high = 0;
+
+try {
+    high = Number(localStorage.getItem('tetrisHigh')) || 0;
+} catch(e) {}
+
+function piece() {
+
+    if(!bag.length) {
+
+        bag = [0,1,2,3,4,5,6];
+
+        for(let i=6;i>0;i--) {
+            let j = Math.floor(Math.random()*(i+1));
+            [bag[i],bag[j]] = [bag[j],bag[i]];
+        }
+    }
+
+    return shapes[bag.pop()].map(r=>r.slice());
+}
+
+function spawn() {
+
+    p = {
+        m: next,
+        x: Math.floor((10-next[0].length)/2),
+        y: 0
+    };
+
+    next = piece();
+
+    if(hit(p.x,p.y,p.m)) {
+        over = true;
+        fx('over');
+        $('status').textContent = 'GAME OVER – Neustart';
+    }
+}
+
+function hit(x,y,m) {
+
+    return m.some((r,j)=>
+        r.some((v,i)=>
+            v && (
+                x+i<0 ||
+                x+i>=10 ||
+                y+j>=20 ||
+                (y+j>=0 && board[y+j][x+i])
+            )
+        )
+    );
+}
+
+function update() {
+
+    level = 1+Math.floor(lines/10);
+
+    if(score>high) {
+
+        high = score;
+
+        try {
+            localStorage.setItem('tetrisHigh',high);
+        } catch(e) {}
+    }
+
+    for(const [k,v] of Object.entries({
+        score,high,level,lines
+    })) {
+        $(k).textContent = v;
+    }
+}
+
+function lock() {
+
+    fx('lock');
+
+    p.m.forEach((r,j)=>
+        r.forEach((v,i)=>{
+            if(v) board[p.y+j][p.x+i]=v;
+        })
+    );
+
+    let n=0;
+
+    for(let y=19;y>=0;y--) {
+
+        if(board[y].every(Boolean)) {
+
+            board.splice(y,1);
+            board.unshift(Array(10).fill(0));
+            n++;
+            y++;
+        }
+    }
+
+    if(n) fx('line');
+
+    score += [0,100,300,500,800][n]*level;
+    lines += n;
+
+    update();
+    spawn();
+}
+
+function down(manual=false) {
+
+    if(!hit(p.x,p.y+1,p.m)) {
+
+        p.y++;
+
+        if(manual) {
+            score++;
+            update();
+        }
+
+    } else {
+        lock();
+    }
+
+    acc=0;
+}
+
+function act(a) {
+
+    if(paused || over) return;
+
+    if(a==='left' || a==='right') {
+
+        let x=p.x+(a==='left'?-1:1);
+
+        if(!hit(x,p.y,p.m)) p.x=x;
+    }
+
+    if(a==='down') down(true);
+
+    if(a==='drop') {
+
+        while(!hit(p.x,p.y+1,p.m)) {
+            p.y++;
+            score+=2;
+        }
+
+        lock();
+        acc=0;
+    }
+
+    if(a==='rotate') {
+
+        let m=p.m[0].map((_,i)=>
+            p.m.map(r=>r[i]).reverse()
+        );
+
+        for(let dx of [0,-1,1,-2,2]) {
+
+            if(!hit(p.x+dx,p.y,m)) {
+                p.x+=dx;
+                p.m=m;
+                fx('rotate');
+                break;
+            }
+        }
+    }
+
+    draw();
+}
+
+function cell(c,x,y,v,s,ghost=false) {
+
+    c.globalAlpha = ghost ? .22 : 1;
+
+    c.fillStyle=colors[v];
+    c.fillRect(x*s+1,y*s+1,s-2,s-2);
+
+    c.fillStyle='#ffffff33';
+    c.fillRect(x*s+3,y*s+3,s-6,4);
+
+    c.globalAlpha=1;
+}
+
+function draw() {
+
+    ctx.clearRect(0,0,300,600);
+    ctx.strokeStyle='#ffffff0b';
+
+    for(let x=0;x<10;x++) {
+        for(let y=0;y<20;y++) {
+            ctx.strokeRect(x*30,y*30,30,30);
+        }
+    }
+
+    board.forEach((r,y)=>
+        r.forEach((v,x)=>{
+            if(v) cell(ctx,x,y,v,30);
+        })
+    );
+
+    if(!over) {
+
+        let gy=p.y;
+
+        while(!hit(p.x,gy+1,p.m)) gy++;
+
+        p.m.forEach((r,y)=>
+            r.forEach((v,x)=>{
+
+                if(v) {
+                    cell(ctx,p.x+x,gy+y,v,30,true);
+                    cell(ctx,p.x+x,p.y+y,v,30);
+                }
+            })
+        );
+    }
+
+    nc.clearRect(0,0,96,96);
+
+    next.forEach((r,y)=>
+        r.forEach((v,x)=>{
+
+            if(v) {
+                cell(
+                    nc,
+                    x+(4-next[0].length)/2,
+                    y+(4-next.length)/2,
+                    v,
+                    24
+                );
+            }
+        })
+    );
+}
+
+function reset() {
+
+    board=Array.from({length:20},()=>Array(10).fill(0));
+
+    bag=[];
+    score=0;
+    lines=0;
+    level=1;
+    paused=false;
+    over=false;
+    acc=0;
+
+    next=piece();
+
+    spawn();
+    update();
+
+    $('status').textContent='';
+    $('pause').textContent='Pause';
+
+    draw();
+}
+
+function pause() {
+
+    if(over) return;
+
+    paused=!paused;
+
+    $('status').textContent=paused?'PAUSE':'';
+    $('pause').textContent=paused?'Weiter':'Pause';
+}
+
+$('pause').onclick=pause;
+$('restart').onclick=reset;
+
+/* Vollbildmodus */
+
+async function fullscreen() {
+
+    try {
+
+        if(document.fullscreenElement) {
+
+            await document.exitFullscreen();
+
+        } else if(document.documentElement.requestFullscreen) {
+
+            await document.documentElement.requestFullscreen();
+
+        } else if(document.documentElement.webkitRequestFullscreen) {
+
+            document.documentElement.webkitRequestFullscreen();
+
+        } else {
+
+            $('status').textContent =
+                'Vollbild wird vom Browser nicht unterstützt.';
+        }
+
+    } catch(e) {
+
+        $('status').textContent =
+            'Vollbild ist auf diesem Gerät nicht verfügbar.';
+    }
+}
+
+$('fullscreen').onclick=fullscreen;
+
+document.addEventListener('fullscreenchange',()=>{
+
+    $('fullscreen').textContent =
+        document.fullscreenElement
+        ? 'Vollbild verlassen'
+        : '⛶ Vollbild';
+});
+
+/* PC-Tastatursteuerung */
+
+document.addEventListener('keydown',e=>{
+
+    if(e.target.tagName==='INPUT') return;
+
+    if(e.key.toLowerCase()==='f' && !e.repeat) {
+
+        e.preventDefault();
+        fullscreen();
+        return;
+    }
+
+    let a={
+        ArrowLeft:'left',
+        ArrowRight:'right',
+        ArrowUp:'rotate',
+        ArrowDown:'down',
+        ' ':'drop'
+    }[e.key];
+
+    if(a) {
+
+        e.preventDefault();
+
+        if(a!=='drop' || !e.repeat) act(a);
+
+    } else if(e.key.toLowerCase()==='p' && !e.repeat) {
+
+        pause();
+    }
+});
+
+/* iPad-Touch-Steuerung */
+
+document.querySelectorAll('.touch-controls button')
+.forEach(button=>{
+
+    let delay;
+    let repeat;
+    let activePointer=null;
+
+    function stop() {
+
+        clearTimeout(delay);
+        clearInterval(repeat);
+        activePointer=null;
+    }
+
+    button.addEventListener('pointerdown',e=>{
+
+        e.preventDefault();
+
+        if(activePointer!==null) return;
+
+        stop();
+
+        activePointer=e.pointerId;
+
+        button.setPointerCapture(e.pointerId);
+
+        const action=button.dataset.act;
+
+        act(action);
+
+        if(['left','right','down'].includes(action)) {
+
+            delay=setTimeout(()=>{
+
+                repeat=setInterval(()=>{
+
+                    act(action);
+
+                },75);
+
+            },200);
+        }
+    });
+
+    button.addEventListener('pointerup',stop);
+    button.addEventListener('pointercancel',stop);
+    button.addEventListener('lostpointercapture',stop);
+
+    button.addEventListener('contextmenu',e=>{
+        e.preventDefault();
+    });
+
+    window.addEventListener('blur',stop);
+
+    document.addEventListener('visibilitychange',()=>{
+        if(document.hidden) stop();
+    });
+});
+
+/* Spielschleife */
+
+function loop(t) {
+
+    let dt=Math.min(t-last,100);
+
+    last=t;
+
+    if(!paused && !over) {
+
+        acc+=dt;
+
+        if(acc>=Math.max(90,800*Math.pow(.82,level-1))) {
+
+            down();
+        }
+
+        draw();
+    }
+
+    requestAnimationFrame(loop);
+}
+
+/* Arcade-Musik */
+
+let audio;
+let master;
+let musicOn=false;
+let beat=0;
+let nextBeat=0;
+
+function initAudio() {
+
+    if(!audio) {
+
+        const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
+
+        if(!AudioContextClass) return false;
+
+        audio=new AudioContextClass();
+
+        master=audio.createGain();
+        master.gain.value=.35;
+
+        master.connect(audio.destination);
+    }
+
+    audio.resume();
+
+    return true;
+}
+
+function tone(m,t,d,v,type='square') {
+
+    if(!audio || !musicOn) return;
+
+    let o=audio.createOscillator();
+    let g=audio.createGain();
+
+    o.type=type;
+    o.frequency.value=440*2**((m-69)/12);
+
+    g.gain.setValueAtTime(.001,t);
+    g.gain.linearRampToValueAtTime(v,t+.008);
+    g.gain.exponentialRampToValueAtTime(.001,t+d);
+
+    o.connect(g);
+    g.connect(master);
+
+    o.start(t);
+    o.stop(t+d+.01);
+}
+
+/* Korobeiniki – traditionelles Volkslied */
+
+const melody=[
+    76,71,72,74,72,71,69,69,
+    72,76,74,72,71,71,72,74,
+    76,72,69,69,0,74,77,81,
+    79,77,76,72,76,74,72,71,
+    71,72,74,76,72,69,69,0
+];
+
+const bass=[
+    57,57,52,52,57,57,52,52,
+    53,53,48,48,52,52,52,52
+];
+
+$('music').onclick=()=>{
+
+    musicOn=!musicOn;
+
+    if(musicOn) {
+
+        if(!initAudio()) {
+
+            musicOn=false;
+            $('status').textContent='Audio nicht verfügbar.';
+            return;
+        }
+
+        master.gain.value=Number($('volume').value)/100;
+
+        nextBeat=audio.currentTime;
+        beat=0;
+
+    } else if(master) {
+
+        master.gain.value=0;
+    }
+
+    $('music').textContent=musicOn?'Musik aus':'Musik an';
+};
+
+$('volume').oninput=()=>{
+
+    if(master && musicOn) {
+
+        master.gain.value=Number($('volume').value)/100;
+    }
+};
+
+setInterval(()=>{
+
+    if(!musicOn || !audio || paused || over) return;
+
+    let now=audio.currentTime;
+
+    if(nextBeat<now) nextBeat=now;
+
+    while(nextBeat<now+.12) {
+
+        let m=melody[beat%melody.length];
+
+        if(m) tone(m,nextBeat,.16,.12);
+
+        if(beat%2===0) {
+
+            tone(
+                bass[Math.floor(beat/2)%bass.length],
+                nextBeat,
+                .25,
+                .16,
+                'triangle'
+            );
+        }
+
+        tone(36,nextBeat,.045,.045,'sine');
+
+        beat++;
+        nextBeat+=.19;
+    }
+
+},40);
+
+/* Soundeffekte */
+
+function fx(kind) {
+
+    if(!musicOn || !audio) return;
+
+    let t=audio.currentTime;
+
+    if(kind==='rotate') {
+        tone(84,t,.055,.07,'triangle');
+    }
+
+    if(kind==='lock') {
+        tone(43,t,.09,.16,'triangle');
+    }
+
+    if(kind==='line') {
+
+        [72,76,79,84].forEach((m,i)=>
+            tone(m,t+i*.065,.12,.15)
+        );
+    }
+
+    if(kind==='over') {
+
+        [67,64,60,48].forEach((m,i)=>
+            tone(m,t+i*.16,.2,.13,'triangle')
+        );
+    }
+}
+
+reset();
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
